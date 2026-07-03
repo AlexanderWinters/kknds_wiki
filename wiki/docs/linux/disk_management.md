@@ -251,6 +251,16 @@ You can check the status of your pool:
 ```bash
 zpool status
 ```
+### Snapshots
 
+ZFS can make snapshots of your data. They take no space, happen instantly, and you can use them to rollback versions of your data. Great tool for backup and when running destructive processes. 
 
+```bash
+zfs snapshot mypool@name_of_snapshot
+```
+
+If something goes wrong and you want to recover the snapshot, you can roll it back:
+```bash
+zfs rollback mypool@name_of_snapshot
+```
 
