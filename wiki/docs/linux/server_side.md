@@ -63,7 +63,7 @@ fi
 
 ### Restic
 Restic is a super simple backup tool. It's a CLI only tool, but it's so famous that there are a bunch of GUI forks. 
-It also has a very wide backend support. I use [S3 storage](./../development#minio) for my setup.
+It also has a very wide backend support.
 
 First, I need to export the following variables to the OS (since this is super sensitive data, disable your shell history):
 ```bash
