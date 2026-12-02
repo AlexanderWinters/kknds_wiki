@@ -2,9 +2,68 @@
 
 Tools and things I use for backend and server side management. 
 
-## Restic
+## Backing up services
+My main backup service is offen/docker-volume-backup.
+
+### offen/docker-volume-backup
+This simply takes the contents of a docker volume and archives it.
+Add the following snippet to the docker-compose file and adjust the paths to your needs:
+```bash
+  backup:
+    container_name: backup_service
+    image: offen/docker-volume-backup:v2
+    environment:
+      BACKUP_CRON_EXPRESSION: "0 0 1 * *"     # Run backup at 1am every day
+      BACKUP_FILENAME: name-%Y-%m-%d.tar.gz   # Name your backup
+      BACKUP_LATEST_SYMLINK: latest.tar.gz
+
+    volumes:                                  # Paths to backup, add as many as you want
+      - pgdata:/backup/db:ro
+      - ./path/to/backup:/backup/things:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/BACKUP:/archive                  # Path to store archive
+```
+
+I recommend running a manual backup for the first time:
+```bash
+docker exec -it backup_service backup
+```
+
+:::tip
+Double check that the backup archive is created. I would recommend then copying the archive to a remote server, preferably in another physical location.
+:::
+### Remote upload scripts
+If you do want to upload an archive to remote server, here is what I use: 
+```bash
+#!/bin/zsh
+
+LOCAL_SYMLINK="/opt/BACKUP/latest.tar.gz"
+
+OFFSITE_SERVER="rocky"
+OFFSITE_DESTINATION="/opt/server/archive"
+
+LOG_FILE="/home/user/logs/transfer.log"
+
+echo "[$(date)] backup transfer..." >> $LOG_FILE
+
+rsync -avL $LOCAL_SYMLINK $OFFSITE_SERVER:$OFFSITE_DESTINATION >> $LOG_FILE 2>&1
+
+# Capture exit code
+if [ $? -eq 0 ]; then
+    echo "[$(date)] GOOD." >> "$LOG_FILE"
+else
+    echo "[$(date)] ERROR!" >> "$LOG_FILE"
+    exit 1
+fi
+```
+
+- `LOCAL_SYMLINK` local path to the latest backup archive.
+- `OFFSITE_SERVER` remote server name or IP address. I recommend adding this to your `.ssh/config` file and copying you SSH key over. 
+- `OFFSITE_DESTINATION` remote path for the backup archive.
+
+### Restic
 Restic is a super simple backup tool. It's a CLI only tool, but it's so famous that there are a bunch of GUI forks. 
-It also has a very wide backend support. I use [S3 storage](./../development#minio) for my set up.
+It also has a very wide backend support. I use [S3 storage](./../development#minio) for my setup.
 
 First, I need to export the following variables to the OS (since this is super sensitive data, disable your shell history):
 ```bash
@@ -36,7 +95,7 @@ If your machine blows up, you can access the restic repo by just using the S3 cr
 Keep your password somewhere accessible. 
 :::
 
-### Scheduled backups and change detection
+#### Scheduled backups and change detection
 Restic automatically detects if there are changes in the backed-up files. 
 You can also skip making a new snapshot adding the flag `--skip-if-unchanged` (**This seems to be deprecated now!**).
 
@@ -72,6 +131,8 @@ Tunneling services are great because they encrypt your traffic and usually inclu
 The downsides of tunnels, they are usually paid services, and you need to trust the service with your unencrypted traffic. 
 I use Cloudflare as my domain registrar, which also offers tunneling. It works great for me because I can have my services publicly accessible
 without exposing my network to the internet.
+
+Additionally, I also recommend TailScale to move backup files. 
 
 ### VPN Server
 The alternative is setting up your own VPN server. My current setup is a Raspberry Pi 3 Model B+ and [PiVPN](https://www.pivpn.io/). PiVPN is a plug-n-play setup for turning your Rpi to a VPN Server. 
